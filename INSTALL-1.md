@@ -335,8 +335,13 @@ You can choose between 2 options:
       az iot ops init --subscription $TTYF_SUBSCRIPTION_ID --cluster $TTYF_AIO_CLUSTER_NAME --resource-group $TTYF_RESOURCE_GROUP
       ```
    - Deploy Azure IoT Operations:
+   First create the namespace:  
+      ```bash
+      TTYF_NAMESPACE="ttyf-namespace"
+      az iot ops ns create --name $TTYF_NAMESPACE --resource-group $TTYF_RESOURCE_GROUP
+       ```
        ```bash
-       az iot ops create --add-insecure-listener --kubernetes-distro K3s --name $TTYF_AIO_CLUSTER_NAME --cluster $TTYF_AIO_CLUSTER_NAME --resource-group $TTYF_RESOURCE_GROUP --sr-resource-id /subscriptions/$TTYF_SUBSCRIPTION_ID/resourceGroups/$TTYF_RESOURCE_GROUP/providers/Microsoft.DeviceRegistry/schemaRegistries/$TTYF_SCHEMA_REGISTRY_NAME --broker-frontend-replicas 1 --broker-frontend-workers 1 --broker-backend-part 1 --broker-backend-workers 1 --broker-backend-rf 2 --broker-mem-profile Low
+       az iot ops create --add-insecure-listener --name $TTYF_AIO_CLUSTER_NAME --cluster $TTYF_AIO_CLUSTER_NAME --resource-group $TTYF_RESOURCE_GROUP --sr-resource-id /subscriptions/$TTYF_SUBSCRIPTION_ID/resourceGroups/$TTYF_RESOURCE_GROUP/providers/Microsoft.DeviceRegistry/schemaRegistries/$TTYF_SCHEMA_REGISTRY_NAME --broker-frontend-replicas 1 --broker-frontend-workers 1 --broker-backend-part 1 --broker-backend-workers 1 --broker-backend-rf 2 --broker-mem-profile Low --ns-resource-id $(az iot ops ns show --name $TTYF_NAMESPACE --resource-group $TTYF_RESOURCE_GROUP -o tsv --query id)
        ``` 
   - Confirm Azure IoT Operations installation  
       - After the deployment is complete, use `az iot ops check` to evaluate IoT Operations service deployment for health, configuration, and usability. The check command can help you find problems in your deployment and configuration.  
@@ -390,15 +395,15 @@ You can choose between 2 options:
     ```
   - Modify file with the name of the event hub name space created in [Step 1](#prepare-and-provision-cloud-platform) (`EVENTHUB_NAMESPACE` variable):
      ```bash
-     sed -i 's/<EVENTHUB_NAMESPACE>/'"${EVENTHUB_NAMESPACE}"'/' silver-to-cloud.yaml
+     sed -i 's/<EVENTHUB_NAMESPACE>/'"${TTYF_EVENTHUB_NAMESPACE}"'/' silver-to-cloud.yaml
     ```
   - Modify file with the name of the event hub name created in [Step 1](#prepare-and-provision-cloud-platform) (`EVENTHUB_NAME` variable):
      ```bash
-     sed -i 's/<EVENTHUB>/'"${EVENTHUB_NAME}"'/' silver-to-cloud.yaml
+     sed -i 's/<EVENTHUB>/'"${TTYF_EVENTHUB_NAME}"'/' silver-to-cloud.yaml
       ```
   - Deploy the cloud connector
      ```bash
-     kubectl apply -f silver-to-cloud.yaml
+     sudo kubectl apply -f silver-to-cloud.yaml
      ```
   > **Note**: if you encounter an error "WARN[0000] Unable to read /etc/rancher/k3s/k3s.yaml", execute the following command:
     ```
@@ -406,23 +411,23 @@ You can choose between 2 options:
     ```
  - Deploy the data flow (enrichment: bronze to silver)
    ```bash
-   kubectl apply -f https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/bronze-to-silver.yaml
+   sudo kubectl apply -f https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/bronze-to-silver.yaml
    ```
 
 ## Deploy the MQTT Factory Data Simulator
   - Login and execute the following commands on your Ubuntu Machine
   - Factory Simulator
     ```bash
-    kubectl apply -f https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/k3s/pods/simulator/configuration.yaml
-    kubectl apply -f https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/k3s/pods/simulator/deployment.yaml
+    sudo kubectl apply -f https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/k3s/pods/simulator/configuration.yaml
+    sudo kubectl apply -f https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/k3s/pods/simulator/deployment.yaml
     ```
   - Deploy MQTT Client
     ```bash
-    kubectl apply -f https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/k3s/pods/mqtt-client/pod.yaml
+    sudo kubectl apply -f https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/k3s/pods/mqtt-client/pod.yaml
     ```
   - Connect to the container running the MQTT client
     ```bash
-    kubectl exec --stdin --tty mqtt-client -n azure-iot-operations -- sh
+    sudo kubectl exec --stdin --tty mqtt-client -n azure-iot-operations -- sh
     ```
   - From within the container, launch the MQTT client:
     ```bash
