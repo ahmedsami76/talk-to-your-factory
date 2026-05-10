@@ -3,57 +3,9 @@
 **Architectural Update:** To comply with strict Azure Policies disabling Local Authentication on standard Azure Event Hubs, this edge configuration bypasses Azure Event Hub entirely. Telemetry will be routed directly to a Microsoft Fabric Custom App endpoint.
 
 ## Prepare and provision Cloud Platform
-You can choose between 2 options:  
-- [Option 1](#option-1---automated-installation) : automated installation with `Ansible` (Infra as Code)
-- [Option 2](#option-2---manual-installation) : manual installation using Azure CLI
 
-### Option 1 - Automated installation
-   - Download the file [`1_cloud-provision.yaml`](./artifacts/templates/deploy/1_cloud-provision.yaml)
-   - Download the file [`variables_template.yaml`](./artifacts/templates/deploy/variables_template.yaml) and rename it to `variables.yaml`
-   - Define variables in file `variables.yaml` to create Azure resources:
-      ```bash
-      SUBSCRIPTION_ID: ""                   # Id of your Azure subscription
-      LOCATION: ""                          # Location (Azure region) where to create resources
-      RESOURCE_GROUP: ""                    # Name of the Resource Group
-      KEYVAULT_NAME: ""                     # Name of the Key Vault
-      STORAGEACCOUNT_NAME: ""               # Name of the Storage Account. Length: 3-24. Valid Characters: lowercase letters and numbers.
-      AIO_SERVICE_PRINCIPAL: ""             # Name of the Service Principal (service account) to manage Azure from the Edge Cluster, using Azure CLI (command-line interface)
-      AIO_MANAGED_IDENTITY_SECRETS: ""      # Name of the Managed Identity for Azure IoT Operations secrets
-      AIO_MANAGED_IDENTITY_COMPONENTS: ""   # Name of the Managed Identity for Azure IoT Operations components
-      AIO_SCHEMA_REGISTRY_NAMESPACE: ""     # Name of the Schema Registry. Valid Characters: lowercase letters and numbers.
-      AIO_CLUSTER_NAME: ""                  # Name of the Azure IoT Operations Cluster you want to deploy
-      FACTORY_AGENT_SERVICE_PRINCIPAL: ""   # Name of the Service Principal (service account) for the Factory Agent
-      AZURE_OPENAI_NAME: ""                 # Name of the Azure Open AI service
-      ```
-   - Open a browser and navigate to the [Azure Portal](https://portal.azure.com/)
-   - Use the [Azure Cloud Shell (**Bash**)](
-   - Once the variables defined in file `variables.yaml`, upload the files `variables.yaml` and `1_cloud-provision.yaml` via `Manage files` > `Upload`.
-   - Execute the playbook in Azure Cloud Shell to provision Azure Cloud resources
-     ```bash
-     ansible-playbook 1_cloud-provision.yaml
-     ```
-   - You should see the following when the playbook has finished successfully:
-    ![ansible-prov-cloud-1](./artifacts/media/ansible-prov-cloud-1.png "ansible-prov-cloud-1")  
-    ![ansible-prov-cloud-2](./artifacts/media/ansible-prov-cloud-2.png "ansible-prov-cloud-2")
-   - Now, open the `variables.yaml` file. It should contain additional information at the end (BEGIN/END ANSIBLE MANAGED BLOCK):
-      ```bash
-      # BEGIN ANSIBLE MANAGED BLOCK
-      AIO_SP_APPID: ""
-      AIO_SP_SECRET: ""
-      AIO_SCHEMA_REGISTRY_ID: ""
-      AIO_MANAGED_IDENTITY_SECRETS_ID: ""
-      AIO_MANAGED_IDENTITY_COMPONENTS_ID: ""
-      TENANT: ""
-      ARC_OBJECT_ID: ""
-      KEYVAULT_ID: ""
-      FACTORY_AGENT_SP_APPID: ""
-      FACTORY_AGENT_SP_SECRET: ""
-      # END ANSIBLE MANAGED BLOCK
-      ```
-   - Download the file `variables.yaml` via `Manage files` > `Download` > type `variables.yaml` > `Download`.
-   - Copy the file `variables.yaml` to your Edge Cluster.
 
-### Option 2 - Manual installation
+### Installation
    - Open a browser and navigate to the [Azure Portal](https://portal.azure.com/)
    - Use the [Azure Cloud Shell (**Bash**)](
    - Execute the following commands in Azure Cloud Shell (Bash):
@@ -130,11 +82,11 @@ You can choose between 2 options:
 #### Factory Agent prerequisites
    - Create an Azure OpenAI resource:
      ```bash
-     az cognitiveservices account create --name $TTYF_AZURE_OPENAI_NAME --resource-group $TTYF_RESOURCE_GROUP --location "swedencentral" --kind "OpenAI" --sku "S0" --subscription $TTYF_SUBSCRIPTION_ID
+     az cognitiveservices account create --name $TTYF_AZURE_OPENAI_NAME --resource-group $TTYF_RESOURCE_GROUP --location $TTYF_LOCATION --kind "OpenAI" --sku "S0" --subscription $TTYF_SUBSCRIPTION_ID
      ```
    - Deploy LLM in Azure OpenAI:
      ```bash
-     az cognitiveservices account deployment create --resource-group $TTYF_RESOURCE_GROUP --name $TTYF_AZURE_OPENAI_NAME --deployment-name $TTYF_AZURE_OPENAI_DEPLOYMENT_NAME --model-name "gpt-4o-mini" --model-version "2024-07-18" --model-format "OpenAI" --sku-capacity "250" --sku-name "GlobalStandard"
+        az cognitiveservices account deployment create --resource-group $TTYF_RESOURCE_GROUP --name $TTYF_AZURE_OPENAI_NAME       --deployment-name $TTYF_AZURE_OPENAI_DEPLOYMENT_NAME --model-name "gpt-5.4" --model-format "OpenAI" --model-version "2026-03-05" --sku-capacity "50"       --sku-name "GlobalStandard"
      ```
    - Create a service principal (service account) for the Factory Assistant:
      ```bash
@@ -185,58 +137,26 @@ You should now see the following resources in Azure (names may vary depending on
 
 
 
-### Option A (Virtual Machine in Azure Cloud)
+### Create Virtual Machine in Azure
 
-* If you want to use a Virtual Machine in Azure, you can deploy it using the Deploy button below:
 
 - Fill the required information and click `Review + create` > `Create`
-> **Note**: `Standard_D4s_v3` is the recommended size for the Azure VM.
+> **Note**: `Standard_D4s_v3` is the recommended size for the Azure VM. Also make sure to increase the disk size to 64G at least to match the minimum hardware requirements for IoT Ops gateway
 
 
 * You should now see the following new resources in your Azure Resource Group (names may vary depending on the variables you defined):
 
 
-### Option B (your own Industrial PC or Virtual Machine)
-
-* Install `Linux Ubuntu 24.04`
-
-You can choose between 2 options:
-
-* [Option 1](https://www.google.com/search?q=%23option-1---automated-installation-1) : automated installation with `Ansible` (Infra as Code)
-* [Option 2](https://www.google.com/search?q=%23option-2---manual-installation-1) : manual installation using Azure CLI
-
-### Option 1 - Automated installation
-
-* Copy the file `variables.yaml` to your Edge Cluster (in your home user directory)
-* Login and execute the following commands on your Edge Cluster
-* Install `Ansible`:
-```bash
-sudo apt update && sudo apt install ansible -y
-
-```
-
-
-* Execute the playbook to install Azure IoT Operations to your Edge Cluster
-```bash
-curl -O [https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/deploy/2_edge-install_aio.yaml](https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/deploy/2_edge-install_aio.yaml)
-ansible-playbook 2_edge-install_aio.yaml
-
-```
-
-
-
-
-
-### Option 2 - Manual installation
+### Installation
 
 * Login and execute the following commands on your Ubuntu Machine
 * Retrieve the following environment variables you noted earlier in [Cloud Part](https://www.google.com/search?q=%23display-the-variables-you-created-and-keep-a-note-of-them-for-future-use) (result of `printenv` command), and paste them in the terminal (example below):
 ```bash
-  TTYF_SCHEMA_REGISTRY_NAMESPACE=****
-  TTYF_FACTORY_AGENT_SERVICE_PRINCIPAL=****
-  TTYF_ARC_OBJECT_ID=d****
-  TTYF_SCHEMA_REGISTRY_NAME=****
-  TTYF_AIO_MI_COMPONENTS=****
+  export TTYF_SCHEMA_REGISTRY_NAMESPACE=****
+  export TTYF_FACTORY_AGENT_SERVICE_PRINCIPAL=****
+  export TTYF_ARC_OBJECT_ID=d****
+  export TTYF_SCHEMA_REGISTRY_NAME=****
+  export TTYF_AIO_MI_COMPONENTS=****
 ...
 
 ```
@@ -253,7 +173,7 @@ sudo apt install curl nano -y
 * Install K3s
 * Run the `K3s installation script`:
 ```bash
-curl -sfL [https://get.k3s.io](https://get.k3s.io) | sh -
+curl -sfL https://get.k3s.io | sh -
 
 ```
 
@@ -300,7 +220,7 @@ kubectl get node
 * Install Azure prerequisites
 * Install `Azure CLI`:
 ```bash
-curl -sL [https://aka.ms/InstallAzureCLIDeb](https://aka.ms/InstallAzureCLIDeb) | sudo bash
+curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash
 
 ```
 
@@ -329,7 +249,7 @@ az iot ops check
 ```
 
 
-* If everything is OK, you can continue with the deployment. If not, please check the [Azure IoT Operations documentation]( for more information.
+* If everything is OK, you can continue with the deployment. If not, please check the Azure IoT Operations documentation for more information.
 
 
 * Install Azure IoT Operations
@@ -432,11 +352,81 @@ az iot ops check
 
 ## Azure IoT Operations - Create Data flows
 
+
+
+### Configure the Fabric Cloud Connection
+  - **Create the Kubernetes Secret** to securely store your Fabric connection string:
+    ```bash
+    sudo kubectl create secret generic fabric-custom-eh-secret -n azure-iot-operations \
+      --from-literal=username='$ConnectionString' \
+      --from-literal=password='<PASTE_YOUR_FABRIC_CONNECTION_STRING_HERE>'
+    ```
+  - **Define the DataflowEndpoint** by creating a `fabric-endpoint.yaml` file (replace `<YOUR_FABRIC_NAMESPACE_ENDPOINT>`):
+    ```yaml
+    apiVersion: connectivity.iotoperations.azure.com/v1
+    kind: DataflowEndpoint
+    metadata:
+      name: azure-eventhub
+      namespace: azure-iot-operations
+    spec:
+      endpointType: Kafka
+      kafkaSettings:
+        host: <YOUR_FABRIC_NAMESPACE_ENDPOINT>:9093
+        tls:
+          mode: Enabled
+        authentication:
+          method: Sasl
+          saslSettings:
+            saslType: Plain
+            secretRef: fabric-custom-eh-secret
+    ```
+  - **Apply the endpoint:**
+    ```bash
+    sudo kubectl apply -f fabric-endpoint.yaml
+    ```
+  - **Define the Dataflow** by creating a `silver-to-cloud-dataflow.yaml` file (replace `<YOUR_FABRIC_EVENT_HUB_NAME>`):
+    ```yaml
+    apiVersion: connectivity.iotoperations.azure.com/v1
+    kind: Dataflow
+    metadata:
+      name: silver-to-cloud
+      namespace: azure-iot-operations
+    spec:
+      mode: Enabled
+      profileRef: default
+      requestDiskPersistence: Disabled
+      operations:
+        - operationType: source
+          sourceSettings:
+            endpointRef: default
+            dataSources:
+              - "Silver/#"
+            serializationFormat: Json
+        - operationType: destination
+          destinationSettings:
+            endpointRef: azure-eventhub
+            dataDestination: <FABRIC_EVENT_HUB_NAME>
+    ```
+  - **Deploy the cloud connector:**
+     ```bash
+     sudo kubectl apply -f silver-to-cloud-dataflow.yaml
+     ```
+  > **Note**: if you encounter an error "WARN[0000] Unable to read /etc/rancher/k3s/k3s.yaml", execute the following command:
+    ```
+    sudo chmod 644 /etc/rancher/k3s/k3s.yaml
+    ```
+ - Deploy the data flow (enrichment: bronze to silver):
+   ```bash
+   sudo kubectl apply -f https://raw.githubusercontent.com/ahmedsami76/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/bronze-to-silver.yaml
+
+
+
+
 *(Note: To complete this section, you must first create your Fabric Custom App endpoint as detailed in Part 2. Return here once you have your connection string).*
 
 * Download the [Distributed State Store](https://learn.microsoft.com/en-us/azure/iot-operations/create-edge-apps/concept-about-state-store-protocol) tool
 ```bash
-curl -O [https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/dss/dss_set](https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/dss/dss_set)
+curl -O https://raw.githubusercontent.com/ahmedsami76/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/dss/dss_set
 
 ```
 
@@ -450,14 +440,14 @@ chmod +x ./dss_set
 
 * Download the Operators Dataset
 ```bash
-curl -O [https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/dss/operators.json](https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/dss/operators.json)
+curl -O https://raw.githubusercontent.com/ahmedsami76/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/dss/operators.json
 
 ```
 
 
 * Download the Products Dataset
 ```bash
-curl -O [https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/dss/products.json](https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/dss/products.json)
+curl -O https://raw.githubusercontent.com/ahmedsami76/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/dss/products.json
 
 ```
 
@@ -556,7 +546,7 @@ sudo kubectl apply -f silver-to-cloud-dataflow.yaml
 
 * Deploy the data flow (enrichment: bronze to silver)
 ```bash
-sudo kubectl apply -f [https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/bronze-to-silver.yaml](https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/bronze-to-silver.yaml)
+sudo kubectl apply -f https://raw.githubusercontent.com/ahmedsami76/talk-to-your-factory/main/artifacts/templates/azure-iot-operations/dataflows/bronze-to-silver.yaml
 
 ```
 
@@ -567,15 +557,15 @@ sudo kubectl apply -f [https://raw.githubusercontent.com/chriscrcodes/talk-to-yo
 * Login and execute the following commands on your Ubuntu Machine
 * Factory Simulator
 ```bash
-sudo kubectl apply -f [https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/k3s/pods/simulator/configuration.yaml](https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/k3s/pods/simulator/configuration.yaml)
-sudo kubectl apply -f [https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/k3s/pods/simulator/deployment.yaml](https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/k3s/pods/simulator/deployment.yaml)
+sudo kubectl apply -f https://raw.githubusercontent.com/ahmedsami76/talk-to-your-factory/main/artifacts/templates/k3s/pods/simulator/configuration.yaml
+sudo kubectl apply -f https://raw.githubusercontent.com/ahmedsami76/talk-to-your-factory/main/artifacts/templates/k3s/pods/simulator/deployment.yaml
 
 ```
 
 
 * Deploy MQTT Client
 ```bash
-sudo kubectl apply -f [https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/k3s/pods/mqtt-client/pod.yaml](https://raw.githubusercontent.com/chriscrcodes/talk-to-your-factory/main/artifacts/templates/k3s/pods/mqtt-client/pod.yaml)
+sudo kubectl apply -f https://raw.githubusercontent.com/ahmedsami76/talk-to-your-factory/main/artifacts/templates/k3s/pods/mqtt-client/pod.yaml
 
 ```
 
@@ -610,30 +600,165 @@ mqttui --broker mqtt://aio-broker-insecure:1883 --insecure
 
 # Part 2 - Configure the solution in Microsoft Fabric
 
-This document outlines the cloud setup, data transformation, and AI agent deployment within Microsoft Fabric. 
+This section outlines the cloud setup, data transformation, and AI agent deployment within Microsoft Fabric. 
 
-**Architectural Updates:**
-1. **Ingestion Pivot:** Due to strict Azure Policies disabling Local Authentication on standard Azure Event Hubs, this guide uses a **Fabric Custom App** endpoint to securely ingest edge telemetry.
-2. **AI Agent Pivot:** To bypass complex Azure OpenAI RBAC issues and backend compiler errors, we have deprecated the custom Python/Streamlit app. We will use the native **Fabric Data Agent**, which natively understands Text-to-SQL workloads and handles Entra ID authentication seamlessly.
+## Step 0: Create the Microsoft Fabric Workspace
+Before building any data pipelines or AI agents, you need a dedicated workspace to house your factory's artifacts.
 
----
+1. Open a browser and navigate to [Microsoft Fabric](https://app.fabric.microsoft.com/).
+2. On the left-hand navigation menu, select **Workspaces**.
+3. Click the **+ New workspace** button at the bottom of the pane.
+4. In the creation pane on the right, fill out the details:
+   - **Name**: Enter `Smart Factory` (or your preferred workspace name).
+   - **Description**: (Optional) "Workspace for IoT operations, KQL telemetry processing, and Generative AI factory agents."
+5. Click **Advanced** to open the capacity settings. 
+6. Ensure your workspace is assigned to a Fabric capacity that supports real-time analytics and Copilot/AI features (e.g., a Fabric Trial, an F-SKU, or Premium capacity).
+7. Click **Apply** to create the workspace.
 
-## Step 1: Create the Eventstream (Ingestion)
+## Step 1: Create the KQL Database (Eventhouse)
+Before we can stream telemetry from the edge, we need a real-time database to receive it.
+
+1. In your **Smart Factory** workspace, look at the bottom-left corner of your screen. Click the experience switcher and change it to **Real-Time Intelligence**.
+2. Click **+ New item** on the top menu and select **Eventhouse**.
+3. Name the Eventhouse **`AIO_Eventhouse`** (or similar) and click **Create**.
+4. Fabric will automatically provision a KQL Database inside this Eventhouse with the same name (or you can create a new KQL Database inside it named **`AIO`**).
+5. Once the database is provisioned, you will be taken to the KQL database details page. Ensure the database name matches the `AIO` target we will use in the downstream routing steps. 
+6. From the AIO database page copy the **Query URI** from the **Database details** pane on the right and make note of it for later use.
+
+*(Note: We do not need to manually write the schema for the `aio_silver` table right now. The Fabric Eventstream can automatically generate the table and schema for us when we connect the data in Step 3).*
+
+### Create tables with reference data
+- Click on `Workspaces` > `Smart Factory`
+- Select the database `AIO` (type: `KQL Database`)
+- Create the table for `operators` dataset
+1. Click on `Get data` > `Local file` > `New table` > type `operators`
+2. Upload the file [operators.csv](./artifacts/templates/fabric/reference-datasets/operators.csv) > `Next`  
+![fabric-upload](./artifacts/media/fabric_operators-1.png "fabric-upload")
+3. Click on `First row is column header` > `Finish`, wait for the ingestion (status "Successfully ingested") and click `Close`
+![fabric-columns](./artifacts/media/fabric_operators-2.png "fabric-columns")
+- Create the table for `assets` dataset
+1. Click on `Get data` > `Local file` > `New table` > type `assets`
+2. Upload the file [assets.csv](./artifacts/templates/fabric/reference-datasets/assets.csv) > `Next`  
+![fabric-upload2](./artifacts/media/fabric_assets-1.png "fabric-upload2")
+3. Click on `First row is column header` > `Finish`, wait for the ingestion (status "Successfully ingested") and click `Close`
+![fabric-columns2](./artifacts/media/fabric_assets-2.png "fabric-columns2")
+- Create the table for `products` dataset
+1. Click on `Get data` > `Local file` > `New table` > type `products`
+2. Upload the file [products.csv](./artifacts/templates/fabric/reference-datasets/products.csv) > `Next`  
+![fabric-upload3](./artifacts/media/fabric_products-1.png "fabric-upload3")
+3. Click on `First row is column header` > `Finish`, wait for the ingestion (status "Successfully ingested") and click `Close`
+![fabric-columns3](./artifacts/media/fabric_products-2.png "fabric-columns3")
+**Note**: the reference datasets will enable data enrichment in the Cloud with datasets in the Cloud (operators, assets and products manufactured).  
+
+### Create table for silver data coming from Azure IoT Operations
+- Select the query set `AIO_queryset`
+- Add the following query:
+    ```
+    .create table aio_silver (
+        Area: string,
+        Cell: string,
+        Downtime: double,
+        EmployeeId: string,
+        EnergyConsumption: double,
+        Enterprise: string,
+        GoodPartsCount: int64,
+        IdealCycleTime: int64,
+        Latitude: double,
+        Line: string,
+        Longitude: double,
+        OperatingTime: int64,
+        PlannedProductionTime: int64,
+        ProductId: string,
+        Shift: int64,
+        ShiftHours: string,
+        Site: string,
+        Temperature: double,
+        Timestamp: datetime,
+        TotalPartsCount: int64,
+        UNS: string,
+        EventProcessedUtcTime: datetime,
+        PartitionId: int64,
+        EventEnqueuedUtcTime: datetime
+    )
+    ```
+- Select the query portion and click `Run` to create the table `aio_silver`
+
+### Create update function to enrich data stream with reference datasets
+- Add the following query:
+    ```
+    .create function with(folder = 'UpdatePolicyFunctions') EnrichWithReferenceData() {
+        ["aio_silver"]
+        | join kind=inner ['assets'] on Cell
+        | join kind=inner ['products'] on Cell
+        | join kind=inner ['operators'] on EmployeeId
+        | project Timestamp, Enterprise, Site, Area, Line, Cell, SerialNumber, MaintenanceStatus, MaintenanceDate, ProductId, ProductName, EmployeeId, Operator, OperatorPhone, OperatorEmail, PlannedProductionTime, OperatingTime, TotalPartsCount, GoodPartsCount, IdealCycleTime, Downtime, EnergyConsumption, Temperature, Shift, ShiftHours, UNS, Latitude, Longitude
+    }
+    ```
+- Select the query portion and click `Run` to create the function
+
+### Create table for gold data enriched with cloud reference datasets (directory and maintenance)
+- Add the following query:
+    ```
+    .set aio_gold <| 
+    EnrichWithReferenceData()
+    ```
+- Select the query portion and click `Run` to create the table `aio_gold`
+- You should now see 5 tables:  
+![fabric-tables](./artifacts/media/fabric-tables.png "fabric-tables")
+
+### Disable streaming ingestion
+- Select the query set `AIO_queryset`
+- Add the following query:
+    ```
+    .alter table aio_silver policy streamingingestion disable
+    ```
+- Select the query portion and click `Run`
+
+### Activate the update policy
+- Add the following query:
+    ```
+    .alter table aio_gold policy update 
+    @'[{ "IsEnabled": true, "Source": "aio_silver", "Query": "EnrichWithReferenceData()", "IsTransactional": false, "PropagateIngestionProperties": false}]'
+    ```
+- Select the query portion and click `Run`
+
+### Authorize the Factory Agent to query the database
+   - Retrieve the environment following variables:
+     ```bash
+     TTYF_FACTORY_AGENT_SP_SECRET
+     TTYF_TENANT
+     ```
+- Add the following query:
+    ```
+    .add database AIO viewers ('aadapp=<TTYF_FACTORY_AGENT_SP_SECRET>;<TTYF_TENANT>') "Gen AI Factory Agent"
+    ```
+- Select the query portion and click `Run`
+
+### Authorize the Factory Agent to query the table
+
+- Add the following query:
+    ```
+    .add table aio_gold admins ('aadapp=<FACTORY_AGENT_SP_APPID>;<TENANT>') "Gen AI Factory Agent"
+    ```
+- Select the query portion and click `Run`
+
+
+## Step 2: Create the Eventstream (Ingestion)
 We must establish a secure endpoint in Fabric to receive the telemetry flowing from the K3s Edge VM.
 
 1. Open a browser and navigate to [Microsoft Fabric](https://app.fabric.microsoft.com/).
 2. Navigate to your **Smart Factory** workspace.
 3. On the top ribbon, click **New** > **Eventstream**.
 4. Name the Eventstream **`aio_silver`** and click **Create**.
-5. On the Eventstream design canvas, click **Add source** and select **Custom App**.
+5. On the Eventstream design canvas, click **Add source** and select **Custom endpoint**.
 6. Give the source a recognizable name (e.g., `fabric_custom_eh`) and click **Add**.
-7. **Retrieve Edge Credentials:** Click on the new Custom App node to open the Details pane.
-   - Go to the **SAS Key Authentication** tab. Copy the **Connection string-primary key**. (You will need this to create the Kubernetes secret on your Edge VM in Part 1).
+7. **Retrieve Edge Credentials:** Click on the new Custom endpoint node to open the Details pane (You will need to publish first in order to see the Details pane).
+   - Go to the **SAS Key Authentication** tab under "Event Hub". Copy the **Connection string-primary key**. (You will need this to create the Kubernetes secret on your Edge VM in Part 1).
    - Go to the **Entra ID Authentication** tab. Copy the **Event hub namespace endpoint** and the **Event hub name**. (You will need these to configure your K3s Dataflow Endpoint in Part 1).
 
 ---
 
-## Step 2: Configure Eventstream Transformations
+## Step 3: Configure Eventstream Transformations
 Before the raw telemetry lands in the database, we must correct specific data types to match our target KQL schema.
 
 1. On the Eventstream canvas, click **Transform events** on the top menu, then select **Manage fields**.
@@ -648,7 +773,7 @@ Before the raw telemetry lands in the database, we must correct specific data ty
 
 ---
 
-## Step 3: Route Data to the KQL Database
+## Step 4: Route Data to the KQL Database
 With the data transformed, we route it into our real-time storage layer.
 
 1. On the Eventstream canvas, click **Add destination** and select **Eventhouse**.
@@ -659,40 +784,74 @@ With the data transformed, we route it into our real-time storage layer.
    - **Destination table**: Select **`aio_silver`**.
    - **Input data format**: Select **`Json`**.
 3. Drag a connection line from the **ManageFields** node to this new **Destination** node.
-4. Click **Save**, then click **Publish** at the top of the screen.
+4. Click **Publish** at the top of the screen.
 
 *(Note: Once data lands in `aio_silver`, your pre-configured KQL Update Policies will automatically enrich the payload and append it to the wide `aio_gold` table).*
 
 ---
 
-## Step 4: Build the Factory Ontology (Semantic Model)
+## Step 5: Build the Factory Ontology (Semantic Model)
 To allow an AI to understand the physical layout of the factory, we must map the flat KQL tables into an interactive ISA-95 relational graph.
 
+### Phase 1: Create the Semantic Model
 1. Look at the bottom-left corner of your Fabric screen. Click the experience switcher (it likely says "Real-Time Intelligence") and change it to **Power BI**.
 2. Ensure you are in your **Smart Factory** workspace.
 3. Click **+ New item** and select **Semantic model**.
-4. When prompted for a data source, select the **OneLake data hub** (or Azure Data Explorer/KQL) and connect to your **`AIO`** database.
-5. In the table selection menu, check the boxes for the following tables: 
+4. Click the **Get Data** tile -> Under **New sources** click **View mode** -> Click **KQL Database**.
+5. In the Connection settings page type the **Query URI** you got earlier from the AIO details in the Cluster text box and the name of the database in the one under it then click next.
+6. In the **Choose data** page check the boxes for the following tables: 
    - **`aio_gold`** (Fact table)
    - **`assets`** (Dimension table)
    - **`operators`** (Dimension table)
    - **`products`** (Dimension table)
-6. Click **Create** to open the visual modeling canvas.
-7. **Define the Relationships (Edges):**
+7. Click **Transform data** to open the Power Query.
+8. On the bottom right click the down arrow on the **Create a report** button and select **Create a semantic model only**
+9. Type "TTYF_sm* in the **Sematic model name** check box then click **Create**
+10. **Define the Relationships (Edges):**
    - Drag the `Cell` column from the `assets` table and drop it onto the `Cell` column in the `aio_gold` table.
    - Drag the `EmployeeId` column from the `operators` table and drop it onto the `EmployeeId` column in the `aio_gold` table.
    - Drag the `ProductId` column from the `products` table and drop it onto the `ProductId` column in the `aio_gold` table.
-8. **Enable AI Capabilities:** Click the three dots (...) next to your new Semantic Model in the workspace, select **Settings**, and ensure **Q&A** and **Copilot** interactions are toggled to **On**.
+11. **Enable AI Capabilities:** Click the three dots (...) next to your new Semantic Model in the workspace, select **Settings**, and ensure **Q&A** and **Copilot** interactions are toggled to **On**.
 
+
+Here are the step-by-step instructions to build the spatial hierarchy directly into your flattened fact table and generate the ontology, utilizing the tools visible in your workspace.
+
+### Phase 2: Create the ISA-95 Hierarchy in the Semantic Model
+
+1. **Open the Model:** Navigate to your **Smart Factory** workspace and open your existing **Semantic model** (e.g., `AIO`).
+2. **Locate the Fact Table:** On the visual modeling canvas, find your wide **`aio_gold`** table.
+3. **Initialize the Hierarchy:** * Scroll down the `aio_gold` field list and hover over the **`Enterprise`** column.
+* Click the three dots (**...**) next to it and select **Create hierarchy**.
+
+
+4. **Rename it:** Double-click the newly created hierarchy name and rename it to **`ISA-95 Hierarchy`**.
+5. **Define the Levels:** Look at the **Properties** pane on the right side of your screen. Under the Hierarchy section, add the remaining spatial columns from `aio_gold` in this exact descending order:
+* `Enterprise` (Top Level)
+* `Site`
+* `Area`
+* `Line`
+* `Cell` (Bottom Level)
+
+
+6. **Save:** Click **Apply Level Changes** at the bottom of the properties pane to save the structure.
+
+### Phase 3: Generate the Ontology
+
+Based on your interface, Microsoft Fabric has a dedicated feature to compile this relational model into an AI-readable ontology.
+
+1. **Locate the Generation Tool:** Look at the top ribbon menu of your Semantic Model editing screen.
+2. **Click Generate:** On the far right of the `Home` ribbon, click the **Generate Ontology** button.
+3. **Review the Output:** This action prompts Fabric to read your newly created `ISA-95 Hierarchy`, table relationships, and column metadata to automatically generate an ontology file (often a JSON or graph definition).
+4. **Publish/Save:** Follow any on-screen prompts to confirm the generation. This explicitly registers the hierarchy and relationships so that the Fabric Data Agent can traverse the factory layout logically when answering user queries.
 ---
 
-## Step 5: Deploy the Generative AI Factory Agent
+## Step 6: Deploy the Generative AI Factory Agent
 We will now deploy the native Fabric Data Agent, which will dynamically generate Kusto/DAX queries against our ontology based on natural language prompts.
 
 1. In your **Smart Factory** workspace, click **+ New item** and select **Agent**.
 2. **Select Data Sources:** On the left-hand **Explorer** pane, expand your `AIO` database and check the boxes for your four tables: `aio_gold`, `assets`, `operators`, and `products`.
 
-### 5.1 Global Agent Instructions
+### 6.1 Global Agent Instructions
 Copy and paste the following text into the main, large **Agent instructions** box in the center of the screen. This defines the AI's operational boundaries.
 
 > **Role & Purpose:**
@@ -713,7 +872,7 @@ Copy and paste the following text into the main, large **Agent instructions** bo
 > - When comparing metrics across multiple entities (e.g., comparing two Sites, or listing Operators), ALWAYS format the output as a Markdown table.
 > - Briefly explain the logic used to calculate complex metrics (like Yield) beneath the table.
 
-### 5.2 Data Source Instructions (Table-Level Logic)
+### 6.2 Data Source Instructions (Table-Level Logic)
 This step is critical. It teaches the AI how to execute `JOIN` operations without hallucinating column names.
 
 1. On the left-hand Explorer pane, click on each individual table name you selected.
@@ -748,4 +907,176 @@ This step is critical. It teaches the AI how to execute `JOIN` operations withou
 
 ✅ **Deployment Complete.** Your Generative AI Factory Agent is now fully operational!
 
+## Configure a **Smart Factory Real-Time Dashboard** 
+
+### Step 1: Create the Dashboard and Connect Data
+
+1. Open the **KQL** database, click **Real-Time Dashboard**.
+2. Name it `Factory Floor Operations Monitor`.
+3. Click **Data sources** on the right pane and make sure that **KQL** is listed.
+
+---
+
+### Step 2: Configure Cascading Parameters (ISA-95 Filters)
+
+To make the dashboard dynamic, you want drop-downs at the top that filter the data based on your factory diagram (Enterprise -> Site -> Area -> Line).
+
+Click **Manage > Parameters** and create these variables. Be sure to check the box for **"Add to pages as drop-down"**.
+
+1. **Label:** `SiteFilter`
+* **Variable name:** `_site`
+* **Type:** Multiple selection
+* **Source:** Query
+* **Query:** `aio_gold | distinct Site`
+* **Value column:** `Site (string)`
+* **Label column:** `Site (string)`
+* **Default Value:** `Select first value of query`
+
+
+2. **Parameter Name:** `AreaFilter`
+* **Variable name:** `_area`
+* **Type:** Multiple selection
+* **Source:** Query
+* **Query:** `aio_gold | where Site in (_site) | distinct Area`
+* **Value column:** `Area (string)`
+* **Label column:** `Area (string)`
+* **Default Value:** `Select first value of query`
+*(This makes the Area drop-down cascade based on the selected Site).*
+
+
+
+---
+
+### Step 3: Build the Dashboard Tiles
+
+Click **+ New tile** for each of the following components. Paste the KQL into the query editor, then configure the visual formatting on the right.
+
+#### Tile 1: Real-Time Yield Gauge (Site Level)
+
+This calculates the overall yield percentage over the last 24 hours, respecting your drop-down filters.
+
+
+* **KQL Query:**
+
+```kusto
+aio_gold
+| where Timestamp > ago(24h)
+| where Site in (_site) or '*' in (_site)
+| summarize Good = sum(GoodPartsCount), Total = sum(TotalPartsCount)
+| extend Yield = round((todouble(Good) / todouble(Total)) * 100, 2)
+| project Yield
+
 ```
+
+* Click **Run**
+* From the lower query results pane click **Visual** 
+- **Tile name:** "Site Level"
+-  **Visual Type:** `Stat` or `Gauge`
+- Click **Apply changes**
+
+
+#### Tile 2: Energy Consumption Trend (Time-Series)
+
+This plots energy spikes over the last 6 hours, binned in 15-minute intervals, broken out by factory line.
+
+* **Visual Type:** `Line chart`
+* **KQL Query:**
+
+```kusto
+aio_gold
+| where Timestamp > ago(6h)
+| where Site in (_site) or '*' in (_site)
+| where Area in (_area) or '*' in (_area)
+| summarize Energy = sum(EnergyConsumption) by bin(Timestamp, 15m), Line
+| render timechart 
+
+```
+
+#### Tile 3: Current Machine Downtime (Bar Chart)
+
+Identifies which specific cells are currently experiencing the most downtime.
+
+* **Visual Type:** `Bar chart`
+* **KQL Query:**
+
+```kusto
+aio_gold
+| where Timestamp > ago(1h)
+| where Site in (_site) or '*' in (_site)
+| summarize TotalDowntime = sum(Downtime) by Cell
+| top 10 by TotalDowntime desc
+| render barchart
+
+```
+
+#### Tile 4: Active Operator Roster (Table)
+
+Leverages the human resources enrichment you did with the DSS State Store to show who is currently logged into the filtered production lines.
+
+* **Visual Type:** `Table`
+* **KQL Query:**
+
+```kusto
+aio_gold
+| where Timestamp > ago(1h)
+| where Site in (_site) or '*' in (_site)
+| summarize LastActive = max(Timestamp) by Operator, Shift, Site, Line
+| order by LastActive desc
+
+```
+
+#### Tile 5: Live Telemetry Feed (Data Grid)
+
+A raw, auto-scrolling feed of the latest payloads hitting the database, perfect for debugging or immediate alert monitoring.
+
+* **Visual Type:** `Table`
+* **KQL Query:**
+
+```kusto
+aio_gold
+| where Site in (_site) or '*' in (_site)
+| project Timestamp, Site, Line, Cell, ProductId, Temperature, GoodPartsCount
+| order by Timestamp desc
+| limit 50
+
+```
+
+---
+
+### Step 4: Enable Auto-Refresh (The "Real-Time" Magic)
+
+By default, the dashboard only queries when loaded. To make it a true live monitor:
+
+1. Click the **Manage** tab at the top.
+2. Select **Auto refresh**.
+3. Toggle it to **Enabled**.
+4. Set the Minimum time interval to **Continuous** or **30 seconds**.
+5. Save the dashboard.
+
+This configuration gives you a highly optimized, hierarchical view of the Berlin, Austin, Buffalo, and Shanghai factories, allowing you to instantly drill down from the Enterprise level directly to a specific Cell's temperature or yield!
+
+## Troubleshooting Tips
+
+### Restarting the AIO Edge VM
+After stopping and restarting the VM make sure to the run the following in the VM in order to restore the stream
+```bash
+./dss_set --key operators --file "operators.json" --address localhost
+./dss_set --key operators --file "products.json" --address localhost
+```
+* Connect to the container running the MQTT client
+```bash
+sudo kubectl exec --stdin --tty mqtt-client -n azure-iot-operations -- sh
+
+```
+
+
+* From within the container, launch the MQTT client:
+```bash
+mqttui --broker mqtt://aio-broker-insecure:1883 --insecure
+
+```
+
+
+* Confirm if the 2 following topics are present:
+* `LightningCars` (data coming from the Factory MQTT Simulator)
+* `Silver` (data coming from Azure IoT Operations 'bronze to silver' Data Flow)
